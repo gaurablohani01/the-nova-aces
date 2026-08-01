@@ -1,0 +1,75 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}BMP & Disease | Micro-Yield AI{% endblock %}
+{% block content %}
+<section class="max-w-6xl mx-auto px-4 py-10">
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
+            <div class="text-xs uppercase tracking-[0.2em] text-brand-600 font-bold mb-3">NARC BMP API</div>
+            <h1 class="text-3xl font-black text-slate-900 mb-2">Crop BMP and disease guidance</h1>
+            <p class="text-slate-500 mb-6">Choose a crop to load free BMP steps and trouble shooting disease guidance from the NARC API.</p>
+            <form method="post" class="grid sm:grid-cols-[1fr_auto] gap-4">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Crop</label>
+                    {% comment %} {{ form.crop }} {% endcomment %}
+<input 
+      type="text" 
+      name="crop" 
+      id="crop" 
+      list="narc-crop-list"
+      placeholder="e.g. Rice, Cauliflower, Tomato..." 
+      class="block w-full rounded-lg border border-gray-300 bg-white pl-10 pr-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 transition duration-150 ease-in-out focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+      autocomplete="off"
+    />                    {% if form.crop.help_text %}<span class="block text-xs text-slate-500 mt-2">{{ form.crop.help_text }}</span>{% endif %}
+                </div>
+                <div class="sm:self-end">
+                    <button class="w-full px-6 py-3 rounded-2xl bg-brand-600 text-white font-bold">Load guidance</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bg-slate-950 text-white rounded-3xl p-8 shadow-xl border border-slate-800">
+            {% if crop_guidance %}
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <div>
+                        <div class="text-sm text-brand-300 font-bold">Live BMP/TSM output</div>
+                        <h2 class="text-2xl font-black mt-1">{{ crop_guidance.crop }}</h2>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white">{{ crop_guidance.source }}</span>
+                </div>
+                <div class="space-y-4 max-h-[34rem] overflow-auto pr-1">
+                    {% if crop_guidance.bmp_sections %}
+                        {% for section in crop_guidance.bmp_sections %}
+                            <div class="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2">
+                                <div class="font-bold text-brand-300">{{ section.title }}</div>
+                                <div class="text-sm text-slate-300">{{ section.descriptionone }}</div>
+                                {% if section.descriptiontwo %}<div class="text-sm text-slate-300">{{ section.descriptiontwo }}</div>{% endif %}
+                                {% if section.descriptionthree %}<div class="text-sm text-slate-300">{{ section.descriptionthree }}</div>{% endif %}
+                                {% if section.descriptionfour %}<div class="text-sm text-slate-300">{{ section.descriptionfour }}</div>{% endif %}
+                                {% if section.descriptionfive %}<div class="text-sm text-slate-300">{{ section.descriptionfive }}</div>{% endif %}
+                                {% if section.descriptionsix %}<div class="text-sm text-slate-300">{{ section.descriptionsix }}</div>{% endif %}
+                                {% if section.descriptionseven %}<div class="text-sm text-slate-300">{{ section.descriptionseven }}</div>{% endif %}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    {% if crop_guidance.diseases %}
+                        <div class="pt-2 text-xs uppercase tracking-wider text-slate-400">Crop disease troubleshooting</div>
+                        {% for disease in crop_guidance.diseases %}
+                            <div class="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2">
+                                <div class="font-bold text-white">{{ disease.name }}</div>
+                                <div class="text-sm text-slate-300">{{ disease.description }}</div>
+                                <div class="text-sm text-slate-200"><span class="text-slate-500">Solution:</span> {{ disease.solution }}</div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            {% else %}
+                <div class="h-full flex items-center justify-center text-center text-slate-400 min-h-[22rem]">
+                    Load BMP and disease guidance for cauliflower, onion, or others.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

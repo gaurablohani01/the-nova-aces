@@ -1,0 +1,15 @@
+# Environment files
+.env
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# SQLite database
+*.sqlite3
+
+# Local media uploads
+media/uploads/
+
+# Static build output
+staticfiles/

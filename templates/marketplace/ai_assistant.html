@@ -1,0 +1,82 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}AI Assistant | Micro-Yield AI{% endblock %}
+{% block content %}
+<section class="max-w-5xl mx-auto px-4 py-10">
+  <div class="bg-white rounded-3xl p-6 shadow-xl border border-slate-200">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="text-2xl font-bold">AI Assistant</h1>
+        <p class="text-sm text-slate-500">Chat with the assistant about crops, pests, diseases, soil, and farming practices. Upload a photo to get image-guided advice.</p>
+      </div>
+      <div class="text-sm text-slate-400">Logged in as: {{ request.user.username }}</div>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-4">
+      <aside class="md:col-span-1">
+        <div class="mb-3 text-xs uppercase tracking-wide text-slate-500 font-bold">Conversations</div>
+        <div class="space-y-2">
+          {% for conv in conversations %}
+            <div class="p-3 rounded-lg border bg-slate-50 text-slate-800">
+              <div class="font-medium">{{ conv.title|default:"Conversation" }}</div>
+              <div class="text-xs text-slate-500">{{ conv.updated_at }}</div>
+            </div>
+          {% empty %}
+            <div class="p-3 text-sm text-slate-500">No conversations yet — ask a question to start one.</div>
+          {% endfor %}
+        </div>
+      </aside>
+
+      <main class="md:col-span-2 flex flex-col">
+        <div id="chat-window" class="flex-1 overflow-auto mb-4 max-h-[48rem] p-4 bg-slate-900/5 rounded-lg">
+          {% if chat_messages %}
+            <div class="space-y-4">
+              {% for msg in chat_messages %}
+                {% if msg.role == 'user' %}
+                  <div class="text-right">
+                    <div class="inline-block bg-emerald-600 text-white px-4 py-2 rounded-2xl">{{ msg.content|linebreaksbr }}</div>
+                    {% if msg.image_url %}
+                      <div class="mt-2"><img src="{{ msg.image_url }}" class="max-h-48 rounded-lg mx-auto"/></div>
+                    {% endif %}
+                    <div class="text-xs text-slate-400 mt-1">{{ msg.created_at }}</div>
+                  </div>
+                {% else %}
+                  <div class="text-left">
+                    <div class="inline-block bg-slate-800 text-slate-100 px-4 py-2 rounded-2xl">{{ msg.content|linebreaksbr }}</div>
+                    <div class="text-xs text-slate-400 mt-1">{{ msg.created_at }}</div>
+                  </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="h-48 flex items-center justify-center text-slate-500">No messages yet. Ask the assistant a question below.</div>
+          {% endif %}
+        </div>
+
+        <form method="post" enctype="multipart/form-data" class="flex flex-col gap-3">
+          {% csrf_token %}
+          <div class="flex-1">
+            {{ chat_form.message }}
+          </div>
+          <div class="w-full sm:w-80">
+            {{ chat_form.image }}
+          </div>
+          <div>
+            <button class="px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold">Send</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var chatWindow = document.getElementById('chat-window');
+    if (chatWindow) {
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+  });
+</script>
+{% endblock %}

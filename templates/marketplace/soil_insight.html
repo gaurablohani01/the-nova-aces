@@ -1,0 +1,87 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Soil Test | Micro-Yield AI{% endblock %}
+{% block content %}
+<section class="max-w-5xl mx-auto px-4 py-10">
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
+            <div class="text-xs uppercase tracking-[0.2em] text-brand-600 font-bold mb-3">Soil API</div>
+            <h1 class="text-3xl font-black text-slate-900 mb-2">Soil test by district</h1>
+            <p class="text-slate-500 mb-6">Select a district in Nepal to fetch soil pH, nutrients, texture, parent soil, and fertilizer recommendations. The backend will use coordinates for the API.</p>
+            <form method="post" class="grid sm:grid-cols-2 gap-4">
+                {% csrf_token %}
+                {% for field in form %}
+                    <label class="block space-y-2">
+                        <span class="text-sm font-bold text-slate-700">{{ field.label }}</span>
+                        {{ field }}
+                        {% if field.help_text %}<span class="block text-xs text-slate-500">{{ field.help_text }}</span>{% endif %}
+                    </label>
+                {% endfor %}
+                <button class="sm:col-span-2 px-6 py-3 rounded-2xl bg-brand-600 text-white font-bold">Analyze soil</button>
+            </form>
+        </div>
+
+        <div class="bg-slate-950 text-white rounded-3xl p-8 shadow-xl border border-slate-800">
+            {% if soil_insight %}
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <div>
+                        <div class="text-sm text-brand-300 font-bold">Live soil output</div>
+                        <h2 class="text-2xl font-black mt-1">{{ soil_insight.district }}, {{ soil_insight.province }}</h2>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white">{{ soil_insight.source }}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-sm text-slate-300">
+                    <div><span class="text-slate-500">Lat:</span> {{ soil_insight.latitude }}</div>
+                    <div><span class="text-slate-500">Lon:</span> {{ soil_insight.longitude }}</div>
+                    <div><span class="text-slate-500">pH:</span> {{ soil_insight.ph }}</div>
+                    <div><span class="text-slate-500">Elevation:</span> {{ soil_insight.elevation }}</div>
+                    <div><span class="text-slate-500">Organic matter:</span> {{ soil_insight.organic_matter }}</div>
+                    <div><span class="text-slate-500">Nitrogen:</span> {{ soil_insight.total_nitrogen }}</div>
+                    <div><span class="text-slate-500">Potassium:</span> {{ soil_insight.potassium }}</div>
+                    <div><span class="text-slate-500">P2O5:</span> {{ soil_insight.p2o5 }}</div>
+                    <div><span class="text-slate-500">Boron:</span> {{ soil_insight.boron }}</div>
+                    <div><span class="text-slate-500">Zinc:</span> {{ soil_insight.zinc }}</div>
+                    <div><span class="text-slate-500">Sand:</span> {{ soil_insight.sand }}</div>
+                    <div><span class="text-slate-500">Clay:</span> {{ soil_insight.clay }}</div>
+                    <div><span class="text-slate-500">Silt:</span> {{ soil_insight.slit }}</div>
+                    <div><span class="text-slate-500">Parent soil:</span> {{ soil_insight.parentsoil }}</div>
+                    <div class="col-span-2"><span class="text-slate-500">Palika:</span> {{ soil_insight.palika }}</div>
+                </div>
+                <div class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
+                    <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Recommendation</div>
+                    <p class="text-slate-200 leading-7">{{ soil_insight.recommendation }}</p>
+                </div>
+                <div class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
+                    <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Recommended crops</div>
+                    <p class="text-slate-200 leading-7">{{ soil_insight.recommended_crops }}</p>
+                </div>
+                {% if soil_insight.fertilizer %}
+                    <div class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
+                        <div class="text-xs uppercase tracking-wider text-slate-400 mb-3">Fertilizer guidance</div>
+                        <div class="space-y-3 text-sm text-slate-200">
+                            {% for crop_name, variants in soil_insight.fertilizer.items %}
+                                <div class="rounded-xl bg-slate-900/70 border border-white/10 p-3">
+                                    <div class="font-bold text-brand-300 mb-2">{{ crop_name }}</div>
+                                    {% for variant_name, nutrients in variants.items %}
+                                        <div class="mb-2">
+                                            <div class="text-xs uppercase tracking-wider text-slate-400 mb-1">{{ variant_name }}</div>
+                                            <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                                                {% for nutrient_name, nutrient_value in nutrients.items %}
+                                                    <div><span class="text-slate-500">{{ nutrient_name }}:</span> {{ nutrient_value }}</div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="h-full flex items-center justify-center text-center text-slate-400 min-h-[22rem]">
+                    Select a district from the form to load soil properties and fertilizer guidance for that area.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

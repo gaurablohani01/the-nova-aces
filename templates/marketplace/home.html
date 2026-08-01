@@ -1,0 +1,85 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Micro-Yield AI | Direct farm marketplace{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 text-white">
+    <div class="grid lg:grid-cols-2 gap-10 items-center">
+        <div class="space-y-6">
+            <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/8 border border-white/10 text-sm text-slate-200">
+                <i data-lucide="shield-check" class="w-4 h-4 text-brand-300"></i>
+                Smart agricultural micro-futures for farmers and suppliers
+            </span>
+            <h1 class="text-4xl sm:text-6xl font-black tracking-tight leading-tight">Fair crop contracts, AI yield assurance, and live order tracking.</h1>
+            <p class="text-lg text-slate-300 max-w-2xl">Farmers create crop listings, suppliers place orders, and every transaction moves through a transparent review, confirmation, delivery, and completion workflow.</p>
+            <div class="flex flex-wrap gap-4">
+                <a href="{% url 'signup' %}" class="px-6 py-3 rounded-2xl bg-brand-500 text-white font-bold shadow-glow hover:bg-brand-400 transition">Start as Farmer or Supplier</a>
+                <a href="{% url 'dashboard' %}" class="px-6 py-3 rounded-2xl bg-white/10 border border-white/10 font-bold hover:bg-white/15 transition">Open Dashboard</a>
+            </div>
+        </div>
+        <div class="bg-white/10 border border-white/10 rounded-3xl p-6 shadow-glow backdrop-blur-xl">
+            <div class="grid grid-cols-2 gap-4">
+                {% for label, value in stats.items %}
+                    <div class="rounded-2xl bg-slate-950/60 border border-white/10 p-5">
+                        <div class="text-3xl font-black text-white">{{ value }}</div>
+                        <div class="text-sm text-slate-400 capitalize">{{ label }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-3 gap-6 -mt-4">
+    <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-xl border border-slate-200">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h2 class="text-2xl font-extrabold text-slate-900">Featured crop listings</h2>
+                <p class="text-slate-500 text-sm">Live inventory from farmers in the network.</p>
+            </div>
+            <a href="{% url 'dashboard' %}" class="text-brand-600 font-bold text-sm">See dashboard</a>
+        </div>
+        <div class="grid md:grid-cols-2 gap-5">
+            {% for listing in featured_listings %}
+                <article class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img src="{{ listing.photo_url }}" alt="{{ listing.title }}" class="h-44 w-full object-cover">
+                    <div class="p-5 space-y-3">
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <h3 class="font-extrabold text-slate-900">{{ listing.title }}</h3>
+                                <p class="text-sm text-slate-500">{{ listing.location }} • {{ listing.farmer.username }}</p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xl font-black text-slate-900">${{ listing.price_per_unit }}</div>
+                                <div class="text-xs text-slate-500">per {{ listing.unit }}</div>
+                            </div>
+                        </div>
+                        <div class="text-sm text-slate-600">{{ listing.description|truncatechars:120 }}</div>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="text-slate-500">No listings yet. Seed demo data to load sample crops.</p>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="bg-slate-950 text-white rounded-3xl p-6 shadow-xl">
+        <h2 class="text-xl font-extrabold mb-4">Workflow</h2>
+        <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="font-bold">1. Farmer publishes crop batch</div>
+                <div class="text-sm text-slate-400">Quantity, price, harvest date, and location.</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="font-bold">2. Supplier places order</div>
+                <div class="text-sm text-slate-400">Request quantity and proposed price.</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="font-bold">3. Farmer confirms or denies</div>
+                <div class="text-sm text-slate-400">Status logs and tracking notes update live.</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="font-bold">4. Delivery and completion</div>
+                <div class="text-sm text-slate-400">Track the order until it closes.</div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Micro-Yield AI{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b'
+                        }
+                    },
+                    boxShadow: {
+                        glow: '0 20px 80px rgba(16, 185, 129, 0.18)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+    <div class="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.14),_transparent_34%),linear-gradient(180deg,#020617_0%,#0f172a_48%,#f8fafc_48%,#f8fafc_100%)]">
+        <header class="sticky top-0 z-50 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-20">
+                    <a href="{% url 'home' %}" class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-emerald-300 flex items-center justify-center shadow-glow">
+                            <i data-lucide="sprout" class="w-6 h-6 text-slate-950"></i>
+                        </div>
+                        <div>
+                            <div class="text-lg font-extrabold tracking-tight text-white">Micro-Yield <span class="text-brand-400">AI</span></div>
+                            <div class="text-xs text-slate-400">Marketplace • Assurance • Tracking</div>
+                        </div>
+                    </a>
+                    <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-300">
+                        <a href="{% url 'home' %}" class="hover:text-white transition">Home</a>
+                        <a href="{% url 'ai_assistant' %}" class="hover:text-white transition">AI Yield Engine</a>
+                        <a href="{% url 'soil_insight' %}" class="hover:text-white transition">Soil Test</a>
+                        <a href="{% url 'crop_guidance' %}" class="hover:text-white transition">BMP & Disease</a>
+                        <a href="{% url 'dashboard' %}" class="hover:text-white transition">Dashboard</a>
+                        <a href="{% url 'orders_listings' %}" class="hover:text-white transition">Orders & Listings</a>
+                    </nav>
+                    <div class="flex items-center gap-3">
+                        {% if user.is_authenticated %}
+                            <span class="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-white/8 text-xs text-slate-300 border border-white/10">{{ user.username }}</span>
+                            <a href="{% url 'logout' %}" class="px-4 py-2 rounded-xl bg-white text-slate-950 text-sm font-bold hover:bg-brand-100 transition">Logout</a>
+                        {% else %}
+                            <a href="{% url 'login' %}" class="px-4 py-2 rounded-xl bg-white/10 text-white text-sm font-bold border border-white/10 hover:bg-white/15 transition">Login</a>
+                            <a href="{% url 'signup' %}" class="px-4 py-2 rounded-xl bg-brand-500 text-white text-sm font-bold hover:bg-brand-400 transition">Join Now</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        {% if messages %}
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 space-y-3">
+                {% for message in messages %}
+                    <div class="rounded-2xl px-4 py-3 border {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-900{% else %}bg-rose-50 border-rose-200 text-rose-900{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <main class="pb-20">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    <script>lucide.createIcons();</script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

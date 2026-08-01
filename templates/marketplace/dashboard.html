@@ -1,0 +1,217 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Dashboard | Micro-Yield AI{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="grid xl:grid-cols-4 gap-6">
+        <aside class="xl:col-span-1 space-y-6">
+            <div class="bg-slate-950 text-white rounded-3xl p-6 border border-slate-800 shadow-xl">
+                <div class="text-sm text-slate-400">Signed in as</div>
+                <div class="text-2xl font-black">{{ request.user.username }}</div>
+                <div class="text-sm text-brand-300 mt-1">{{ profile.get_role_display }}</div>
+                <div class="mt-4 space-y-2 text-sm text-slate-300">
+                    <div><span class="text-slate-500">Location:</span> {{ profile.location|default:'Not set' }}</div>
+                    <div><span class="text-slate-500">Farm:</span> {{ profile.farm_name|default:'Not set' }}</div>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-slate-950 to-slate-800 text-white rounded-3xl p-6 border border-slate-800 shadow-xl">
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <div>
+                        <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Weather alert</div>
+                        <h3 class="text-xl font-black mt-1">{{ weather_alert.city }}</h3>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold {% if weather_alert.severity == 'High' %}bg-rose-500 text-white{% elif weather_alert.severity == 'Medium' %}bg-amber-400 text-slate-950{% else %}bg-emerald-400 text-slate-950{% endif %}">{{ weather_alert.severity }}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-sm text-slate-300">
+                    <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+                        <div class="text-slate-500 text-xs uppercase">Temperature</div>
+                        <div class="font-bold">{{ weather_alert.temperature_c }}</div>
+                    </div>
+                    <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+                        <div class="text-slate-500 text-xs uppercase">Wind</div>
+                        <div class="font-bold">{{ weather_alert.wind_speed }}</div>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-300 mt-4 leading-6">{{ weather_alert.advice }}</p>
+                <div class="text-xs text-slate-500 mt-3">Source: {{ weather_alert.source }}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <div class="text-3xl font-black text-slate-900">{{ counts.active_listings }}</div>
+                    <div class="text-xs uppercase tracking-wider text-slate-500">Active listings</div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <div class="text-3xl font-black text-slate-900">{{ counts.open_orders }}</div>
+                    <div class="text-xs uppercase tracking-wider text-slate-500">Open orders</div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                <div class="text-3xl font-black text-slate-900">${{ counts.revenue }}</div>
+                <div class="text-xs uppercase tracking-wider text-slate-500">Completed revenue</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                <h3 class="font-extrabold text-slate-900 mb-3">Tracking legend</h3>
+                <div class="space-y-2 text-sm text-slate-600">
+                    <div>Pending - supplier order waiting for farmer review</div>
+                    <div>Confirmed - farmer accepted the deal</div>
+                    <div>In transit - harvest is moving to supplier</div>
+                    <div>Delivered - buyer received the goods</div>
+                    <div>Completed - funds released</div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="xl:col-span-3 space-y-6">
+            <div class="rounded-3xl bg-white border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 justify-between">
+                <div>
+                    <div class="text-xs uppercase tracking-[0.2em] text-slate-500 font-bold">Quick access</div>
+                    <h2 class="text-lg font-black text-slate-900">Create listings and process orders from the top of the dashboard</h2>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    {% if profile.role == 'farmer' %}
+                        <a href="{% url 'create_listing' %}" class="px-4 py-2 rounded-2xl bg-brand-600 text-white font-bold text-sm">New crop listing</a>
+                    {% endif %}
+                    <a href="#orders-section" class="px-4 py-2 rounded-2xl bg-slate-950 text-white font-bold text-sm">View orders</a>
+                    <a href="#listings-section" class="px-4 py-2 rounded-2xl bg-slate-100 text-slate-700 font-bold text-sm">View listings</a>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-4">
+                <div class="bg-gradient-to-br from-brand-600 to-emerald-400 text-white rounded-3xl p-6 shadow-glow">
+                    <div class="text-sm font-semibold opacity-90">Marketplace access</div>
+                    <div class="text-2xl font-black mt-2">{{ profile.get_role_display }} view</div>
+                </div>
+                <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm md:col-span-2">
+                    <h2 class="text-xl font-black text-slate-900 mb-2">Live order status summary</h2>
+                    <canvas id="statusChart" height="120"></canvas>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div id="listings-section" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-black text-slate-900">{% if profile.role == 'farmer' %}My crop listings{% else %}Available listings{% endif %}</h2>
+                        {% if profile.role == 'farmer' %}<span class="text-xs px-3 py-1 rounded-full bg-brand-50 text-brand-700 font-bold">Farmer tools</span>{% endif %}
+                    </div>
+                    <div class="space-y-4 max-h-[30rem] overflow-auto pr-1">
+                        {% for listing in listings %}
+                            <div class="rounded-2xl border border-slate-200 p-4 bg-slate-50">
+                                <div class="flex items-start justify-between gap-4">
+                                    <div>
+                                        <div class="font-bold text-slate-900">{{ listing.title }}</div>
+                                        <div class="text-sm text-slate-500">{{ listing.crop_type }} • {{ listing.location }}</div>
+                                        <div class="text-sm text-slate-500">{{ listing.quantity_available }} {{ listing.unit }} • Harvest {{ listing.harvest_date }}</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-xl font-black text-slate-900">${{ listing.price_per_unit }}</div>
+                                        <div class="text-xs text-slate-500">per {{ listing.unit }}</div>
+                                    </div>
+                                </div>
+                                {% if profile.role == 'supplier' %}
+                                    <a href="{% url 'place_order' listing.id %}" class="inline-flex mt-4 px-4 py-2 rounded-xl bg-slate-950 text-white text-sm font-bold">Place order</a>
+                                {% endif %}
+                            </div>
+                        {% empty %}
+                            <p class="text-slate-500">No listings yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div id="orders-section" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-black text-slate-900">Your orders</h2>
+                            <p class="text-sm text-slate-500">{% if profile.role == 'farmer' %}All orders placed against your crop listings.{% else %}All orders you placed as a supplier.{% endif %}</p>
+                        </div>
+                        <a href="{% url 'ai_assistant' %}" class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm font-bold">Open AI tools</a>
+                    </div>
+                    <div class="space-y-3 max-h-[28rem] overflow-auto pr-1">
+                        {% for item in order_cards %}
+                            {% with order=item.order %}
+                                <div class="rounded-2xl bg-brand-50 border border-brand-100 p-4">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div>
+                                            <div class="font-bold text-slate-900">{{ order.listing.title }}</div>
+                                            <div class="text-sm text-slate-600">Order #{{ order.id }} • {{ order.get_status_display }}</div>
+                                        </div>
+                                        <div class="text-right text-sm text-slate-700">
+                                            <div class="font-bold">${{ order.total_amount }}</div>
+                                            <div>{{ order.quantity }} {{ order.listing.unit }}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endwith %}
+                        {% empty %}
+                            <p class="text-slate-500">No orders yet.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <h2 class="text-xl font-black text-slate-900">Orders and tracking</h2>
+                    <a href="{% url 'soil_insight' %}" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Open soil test</a>
+                </div>
+                <div class="space-y-4">
+                    {% for item in order_cards %}
+                        {% with order=item.order %}
+                        <div class="rounded-2xl border border-slate-200 p-5 bg-slate-50">
+                            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                                <div>
+                                    <div class="text-sm text-slate-500">Order #{{ order.id }}</div>
+                                    <div class="text-lg font-bold text-slate-900">{{ order.listing.title }}</div>
+                                    <div class="text-sm text-slate-500">Supplier: {{ order.supplier.username }} • Farmer: {{ order.farmer.username }}</div>
+                                    <div class="text-sm text-slate-500">Quantity: {{ order.quantity }} {{ order.listing.unit }} • Price: ${{ order.offered_price }} • Total: ${{ order.total_amount }}</div>
+                                    <div class="text-sm mt-2"><span class="font-bold">Tracking note:</span> {{ order.tracking_note|default:'No note yet' }}</div>
+                                </div>
+                                <div class="flex flex-col items-start md:items-end gap-3">
+                                    <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white">{{ order.get_status_display }}</span>
+                                    <form method="post" action="{% url 'update_order_status' order.id %}" class="flex flex-wrap gap-2 items-end">
+                                        {% csrf_token %}
+                                        <select name="status" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white">
+                                            {% for value, label in status_choices %}
+                                                {% if value in item.allowed_statuses %}
+                                                    <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                        <input type="text" name="note" placeholder="Tracking note" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white">
+                                        <button class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold">Update</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endwith %}
+                    {% empty %}
+                        <p class="text-slate-500">No orders yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const ctx = document.getElementById('statusChart');
+if (ctx) {
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ fulfillment_chart.labels|safe }},
+            datasets: [{
+                label: 'Orders',
+                data: {{ fulfillment_chart.data|safe }},
+                backgroundColor: ['#94a3b8', '#10b981', '#38bdf8', '#f59e0b', '#0f172a'],
+                borderRadius: 12,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+}
+</script>
+{% endblock %}
