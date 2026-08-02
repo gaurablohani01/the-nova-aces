@@ -1,9 +1,10 @@
 {% extends 'marketplace/base.html' %}
-{% block title %}Update Tracking | Micro-Yield AI{% endblock %}
+{% block title %}Update Tracking | Krishi Connect{% endblock %}
 {% block content %}
 <section class="max-w-2xl mx-auto px-4 py-10">
     <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
         <h1 class="text-2xl font-black text-slate-900 mb-2">Update tracking for order #{{ order.id }}</h1>
+        <p class="text-sm text-slate-500 mb-4">Only the next allowed step is shown for your role.</p>
         <form method="post" class="space-y-5">
             {% csrf_token %}
             {% for field in form %}

@@ -60,6 +60,7 @@ class Order(models.Model):
 	requested_delivery_date = models.DateField(null=True, blank=True)
 	created_at = models.DateTimeField(auto_now_add=True)
 	updated_at = models.DateTimeField(auto_now=True)
+    
 
 	def __str__(self):
 		return f'Order #{self.pk or "new"} - {self.listing.title}'
@@ -74,6 +75,31 @@ class OrderStatusLog(models.Model):
 
 	class Meta:
 		ordering = ['created_at']
+
+
+class OrderReview(models.Model):
+	class Rating(models.IntegerChoices):
+		ONE = 1, '1 star'
+		TWO = 2, '2 stars'
+		THREE = 3, '3 stars'
+		FOUR = 4, '4 stars'
+		FIVE = 5, '5 stars'
+
+	order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='reviews')
+	reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_written')
+	reviewee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_received')
+	rating = models.PositiveSmallIntegerField(choices=Rating.choices)
+	comment = models.TextField(blank=True)
+	created_at = models.DateTimeField(auto_now_add=True)
+
+	class Meta:
+		ordering = ['-created_at']
+		constraints = [
+			models.UniqueConstraint(fields=['order', 'reviewer'], name='unique_order_reviewer_review')
+		]
+
+	def __str__(self):
+		return f'{self.reviewer.username} -> {self.reviewee.username} ({self.rating} stars)'
 
 
 class YieldRecommendation(models.Model):
@@ -118,3 +144,6 @@ class ChatMessage(models.Model):
 
 	def __str__(self):
 		return f'{self.role}: {self.content[:120]}'
+
+
+

@@ -1,5 +1,5 @@
 {% extends 'marketplace/base.html' %}
-{% block title %}Dashboard | Micro-Yield AI{% endblock %}
+{% block title %}Dashboard | Krishi Connect{% endblock %}
 {% block content %}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <div class="grid xl:grid-cols-4 gap-6">
@@ -45,7 +45,7 @@
                 </div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                <div class="text-3xl font-black text-slate-900">${{ counts.revenue }}</div>
+                <div class="text-3xl font-black text-slate-900">NRs. {{ counts.revenue }}</div>
                 <div class="text-xs uppercase tracking-wider text-slate-500">Completed revenue</div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
@@ -67,7 +67,7 @@
                     <h2 class="text-lg font-black text-slate-900">Create listings and process orders from the top of the dashboard</h2>
                 </div>
                 <div class="flex flex-wrap gap-3">
-                    {% if profile.role == 'farmer' %}
+                    {% if profile.role == 'farmer' or profile.role == 'supplier' %}
                         <a href="{% url 'create_listing' %}" class="px-4 py-2 rounded-2xl bg-brand-600 text-white font-bold text-sm">New crop listing</a>
                     {% endif %}
                     <a href="#orders-section" class="px-4 py-2 rounded-2xl bg-slate-950 text-white font-bold text-sm">View orders</a>
@@ -93,7 +93,8 @@
                         {% if profile.role == 'farmer' %}<span class="text-xs px-3 py-1 rounded-full bg-brand-50 text-brand-700 font-bold">Farmer tools</span>{% endif %}
                     </div>
                     <div class="space-y-4 max-h-[30rem] overflow-auto pr-1">
-                        {% for listing in listings %}
+                        {% for item in listings %}
+                            {% with listing=item.listing %}
                             <div class="rounded-2xl border border-slate-200 p-4 bg-slate-50">
                                 <div class="flex items-start justify-between gap-4">
                                     <div>
@@ -102,14 +103,30 @@
                                         <div class="text-sm text-slate-500">{{ listing.quantity_available }} {{ listing.unit }} • Harvest {{ listing.harvest_date }}</div>
                                     </div>
                                     <div class="text-right">
-                                        <div class="text-xl font-black text-slate-900">${{ listing.price_per_unit }}</div>
+                                        <div class="text-xl font-black text-slate-900">NRs. {{ listing.price_per_unit }}</div>
                                         <div class="text-xs text-slate-500">per {{ listing.unit }}</div>
                                     </div>
                                 </div>
-                                {% if profile.role == 'supplier' %}
+                                {% if listing.is_active and profile.role != listing.farmer.profile.role %}
+                                    <div class="mt-3 flex items-center gap-2 text-sm text-amber-600 font-semibold">
+                                        {% if item.review_avg %}
+                                            <span>★ {{ item.review_avg }}</span>
+                                            <span>({{ item.review_count }} reviews)</span>
+                                        {% else %}
+                                            <span>No reviews yet</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if item.review_comments %}
+                                        <div class="mt-2 space-y-1">
+                                            {% for comment in item.review_comments %}
+                                                <div class="text-sm text-slate-600">“{{ comment }}”</div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
                                     <a href="{% url 'place_order' listing.id %}" class="inline-flex mt-4 px-4 py-2 rounded-xl bg-slate-950 text-white text-sm font-bold">Place order</a>
                                 {% endif %}
                             </div>
+                            {% endwith %}
                         {% empty %}
                             <p class="text-slate-500">No listings yet.</p>
                         {% endfor %}
@@ -122,7 +139,7 @@
                             <h2 class="text-xl font-black text-slate-900">Your orders</h2>
                             <p class="text-sm text-slate-500">{% if profile.role == 'farmer' %}All orders placed against your crop listings.{% else %}All orders you placed as a supplier.{% endif %}</p>
                         </div>
-                        <a href="{% url 'ai_assistant' %}" class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm font-bold">Open AI tools</a>
+                        <a href="{% url 'ai_assistant' %}" class="px-4 py-2 rounded-2xl bg-brand-600 text-white text-sm font-bold">Open Krishi AI</a>
                     </div>
                     <div class="space-y-3 max-h-[28rem] overflow-auto pr-1">
                         {% for item in order_cards %}
@@ -134,9 +151,19 @@
                                             <div class="text-sm text-slate-600">Order #{{ order.id }} • {{ order.get_status_display }}</div>
                                         </div>
                                         <div class="text-right text-sm text-slate-700">
-                                            <div class="font-bold">${{ order.total_amount }}</div>
+                                            <div class="font-bold">NRs. {{ order.total_amount }}</div>
                                             <div>{{ order.quantity }} {{ order.listing.unit }}</div>
+                                            {% if item.review_avg %}
+                                                <div class="text-amber-600 font-semibold">★ {{ item.review_avg }} ({{ item.review_count }})</div>
+                                            {% else %}
+                                                <div class="text-slate-500">No reviews yet</div>
+                                            {% endif %}
                                         </div>
+                                    </div>
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        {% if profile.role == 'supplier' %}
+                                            <a href="{% url 'submit_review' order.id %}" class="text-sm font-semibold text-brand-700">Leave review</a>
+                                        {% endif %}
                                     </div>
                                 </div>
                             {% endwith %}
@@ -161,7 +188,7 @@
                                     <div class="text-sm text-slate-500">Order #{{ order.id }}</div>
                                     <div class="text-lg font-bold text-slate-900">{{ order.listing.title }}</div>
                                     <div class="text-sm text-slate-500">Supplier: {{ order.supplier.username }} • Farmer: {{ order.farmer.username }}</div>
-                                    <div class="text-sm text-slate-500">Quantity: {{ order.quantity }} {{ order.listing.unit }} • Price: ${{ order.offered_price }} • Total: ${{ order.total_amount }}</div>
+                                    <div class="text-sm text-slate-500">Quantity: {{ order.quantity }} {{ order.listing.unit }} • Price: NRs. {{ order.offered_price }} • Total: NRs. {{ order.total_amount }}</div>
                                     <div class="text-sm mt-2"><span class="font-bold">Tracking note:</span> {{ order.tracking_note|default:'No note yet' }}</div>
                                 </div>
                                 <div class="flex flex-col items-start md:items-end gap-3">
@@ -175,6 +202,9 @@
                                                 {% endif %}
                                             {% endfor %}
                                         </select>
+                                        {% if profile.role == 'farmer' or profile.role == 'supplier' %}
+                                            <input type="text" name="counter_price" placeholder="Counter price" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white" />
+                                        {% endif %}
                                         <input type="text" name="note" placeholder="Tracking note" class="rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white">
                                         <button class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold">Update</button>
                                     </form>

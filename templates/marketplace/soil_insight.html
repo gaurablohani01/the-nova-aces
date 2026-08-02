@@ -1,5 +1,5 @@
 {% extends 'marketplace/base.html' %}
-{% block title %}Soil Test | Micro-Yield AI{% endblock %}
+{% block title %}Soil Test | Krishi Connect{% endblock %}
 {% block content %}
 <section class="max-w-5xl mx-auto px-4 py-10">
     <div class="grid lg:grid-cols-2 gap-6">
@@ -32,6 +32,7 @@
                 <div class="grid grid-cols-2 gap-3 text-sm text-slate-300">
                     <div><span class="text-slate-500">Lat:</span> {{ soil_insight.latitude }}</div>
                     <div><span class="text-slate-500">Lon:</span> {{ soil_insight.longitude }}</div>
+                    <div><span class="text-slate-500">Season:</span> {{ soil_insight.season }}</div>
                     <div><span class="text-slate-500">pH:</span> {{ soil_insight.ph }}</div>
                     <div><span class="text-slate-500">Elevation:</span> {{ soil_insight.elevation }}</div>
                     <div><span class="text-slate-500">Organic matter:</span> {{ soil_insight.organic_matter }}</div>
@@ -51,27 +52,32 @@
                     <p class="text-slate-200 leading-7">{{ soil_insight.recommendation }}</p>
                 </div>
                 <div class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
-                    <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Recommended crops</div>
+                    <div class="text-xs uppercase tracking-wider text-slate-400 mb-2">Recommended crops for {{ soil_insight.season }}</div>
                     <p class="text-slate-200 leading-7">{{ soil_insight.recommended_crops }}</p>
                 </div>
                 {% if soil_insight.fertilizer %}
                     <div class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
                         <div class="text-xs uppercase tracking-wider text-slate-400 mb-3">Fertilizer guidance</div>
-                        <div class="space-y-3 text-sm text-slate-200">
+                        {% if soil_insight.fertilizer.guidance %}
+                            <p class="text-slate-200 leading-7">{{ soil_insight.fertilizer.guidance }}</p>
+                        {% endif %}
+                        <div class="space-y-3 text-sm text-slate-200 mt-3">
                             {% for crop_name, variants in soil_insight.fertilizer.items %}
-                                <div class="rounded-xl bg-slate-900/70 border border-white/10 p-3">
-                                    <div class="font-bold text-brand-300 mb-2">{{ crop_name }}</div>
-                                    {% for variant_name, nutrients in variants.items %}
-                                        <div class="mb-2">
-                                            <div class="text-xs uppercase tracking-wider text-slate-400 mb-1">{{ variant_name }}</div>
-                                            <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
-                                                {% for nutrient_name, nutrient_value in nutrients.items %}
-                                                    <div><span class="text-slate-500">{{ nutrient_name }}:</span> {{ nutrient_value }}</div>
-                                                {% endfor %}
+                                {% if crop_name != 'guidance' %}
+                                    <div class="rounded-xl bg-slate-900/70 border border-white/10 p-3">
+                                        <div class="font-bold text-brand-300 mb-2">{{ crop_name }}</div>
+                                        {% for variant_name, nutrients in variants.items %}
+                                            <div class="mb-2">
+                                                <div class="text-xs uppercase tracking-wider text-slate-400 mb-1">{{ variant_name }}</div>
+                                                <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                                                    {% for nutrient_name, nutrient_value in nutrients.items %}
+                                                        <div><span class="text-slate-500">{{ nutrient_name }}:</span> {{ nutrient_value }}</div>
+                                                    {% endfor %}
+                                                </div>
                                             </div>
-                                        </div>
-                                    {% endfor %}
-                                </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
                             {% endfor %}
                         </div>
                     </div>

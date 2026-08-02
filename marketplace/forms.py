@@ -23,9 +23,14 @@ class StyledAuthenticationForm(TailwindFormMixin, AuthenticationForm):
 class SignupForm(TailwindFormMixin, UserCreationForm):
     email = forms.EmailField(required=True)
     full_name = forms.CharField(max_length=120, required=True)
-    role = forms.ChoiceField(choices=Profile.Role.choices)
+    role = forms.ChoiceField(choices=[(Profile.Role.FARMER, 'Farmer'), (Profile.Role.SUPPLIER, 'Supplier')])
     phone = forms.CharField(max_length=20, required=False)
-    location = forms.CharField(max_length=120, required=False)
+    location = forms.CharField(
+        max_length=120,
+        required=True,
+        label='Profile location',
+        help_text='Enter your city or district, for example Kathmandu or Chitwan.',
+    )
     farm_name = forms.CharField(max_length=120, required=False)
 
     class Meta:
@@ -48,6 +53,16 @@ class SignupForm(TailwindFormMixin, UserCreationForm):
 
 
 class ListingForm(TailwindFormMixin, forms.ModelForm):
+    def __init__(self, *args, price_bounds=None, **kwargs):
+        self.price_bounds = price_bounds
+        super().__init__(*args, **kwargs)
+        if self.price_bounds is not None:
+            low, high = self.price_bounds
+            self.fields['price_per_unit'].help_text = (
+                f'Groq recommended price range: NRs. {low:.2f} - {high:.2f}. '
+                'Use this range as guidance when choosing your listing price.'
+            )
+
     class Meta:
         model = CropListing
         fields = ['title', 'crop_type', 'quantity_available', 'unit', 'price_per_unit', 'location', 'harvest_date', 'description', 'photo_url']
@@ -57,14 +72,22 @@ class ListingForm(TailwindFormMixin, forms.ModelForm):
 
 
 class OrderForm(TailwindFormMixin, forms.ModelForm):
-    def __init__(self, *args, listing=None, **kwargs):
+    def __init__(self, *args, listing=None, price_bounds=None, **kwargs):
         self.listing = listing
+        self.price_bounds = price_bounds
         super().__init__(*args, **kwargs)
         if listing is not None:
             self.fields['quantity'].widget.attrs['max'] = str(listing.quantity_available)
             self.fields['quantity'].help_text = f'Available: {listing.quantity_available} {listing.unit}'
             self.fields['offered_price'].initial = listing.price_per_unit
-            self.fields['offered_price'].help_text = f'Farmer suggested price: {listing.price_per_unit} per {listing.unit}'
+            if self.price_bounds is not None:
+                low, high = self.price_bounds
+                self.fields['offered_price'].help_text = (
+                    f'Acceptable bid range: NRs. {low:.2f} - {high:.2f} per {listing.unit}. '
+                    'Your bid must stay within this range.'
+                )
+            else:
+                self.fields['offered_price'].help_text = f'Farmer suggested price: {listing.price_per_unit} per {listing.unit}'
 
     class Meta:
         model = Order
@@ -79,16 +102,49 @@ class OrderForm(TailwindFormMixin, forms.ModelForm):
             raise ValidationError(f'Quantity cannot exceed {self.listing.quantity_available} {self.listing.unit}.')
         return quantity
 
+    def clean_offered_price(self):
+        price = self.cleaned_data.get('offered_price')
+        if self.price_bounds is not None and price is not None:
+            low, high = self.price_bounds
+            if price < low or price > high:
+                raise ValidationError(f'Bid must be between NRs. {low:.2f} and {high:.2f} per {self.listing.unit}.')
+        return price
+
 
 class TrackingUpdateForm(TailwindFormMixin, forms.Form):
-    status = forms.ChoiceField(choices=Order.Status.choices)
+    status = forms.ChoiceField(choices=[])
     note = forms.CharField(widget=forms.Textarea(attrs={'rows': 3}), required=False)
+    counter_price = forms.DecimalField(required=False, max_digits=10, decimal_places=2)
+
+    def __init__(self, *args, allowed_statuses=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.allowed_statuses = allowed_statuses or []
+        status_choices = [(value, label) for value, label in Order.Status.choices if value in self.allowed_statuses]
+        self.fields['status'].choices = status_choices
+        if self.allowed_statuses:
+            self.fields['status'].initial = self.allowed_statuses[0]
+
+
+class OrderReviewForm(TailwindFormMixin, forms.Form):
+    rating = forms.ChoiceField(
+        choices=[(str(i), str(i)) for i in range(1, 6)],
+        label='Rating',
+        widget=forms.Select(attrs={'class': 'w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900'})
+    )
+    comment = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 4, 'placeholder': 'Share how the farmer or supplier handled this order.'}),
+        required=False,
+        label='Review comment'
+    )
 
 
 class RecommendationForm(TailwindFormMixin, forms.ModelForm):
     class Meta:
         model = YieldRecommendation
         fields = ['crop_name', 'region', 'season']
+
+
+
 
 
 class CropAdvisoryForm(TailwindFormMixin, forms.Form):
@@ -215,10 +271,28 @@ from django import forms
 from .constants import DISTRICT_CHOICES
 
 class SoilAnalysisForm(TailwindFormMixin, forms.Form):
+    SEASON_CHOICES = [
+        ('', '-- Select Season --'),
+        ('spring', 'Spring'),
+        ('summer', 'Summer'),
+        ('monsoon', 'Monsoon'),
+        ('autumn', 'Autumn'),
+        ('winter', 'Winter'),
+    ]
+
     district = forms.ChoiceField(
         choices=DISTRICT_CHOICES,
         widget=forms.Select(attrs={
             'class': 'block w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20'
         }),
         help_text='Select your district to fetch NARC soil and crop advisory.'
+    )
+    season = forms.ChoiceField(
+        choices=SEASON_CHOICES,
+        required=True,
+        label='Season',
+        widget=forms.Select(attrs={
+            'class': 'block w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20'
+        }),
+        help_text='Choose the season to get crop recommendations that match the planting window.'
     )

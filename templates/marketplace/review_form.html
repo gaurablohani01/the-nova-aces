@@ -1,0 +1,32 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Leave Review | Krishi Connect{% endblock %}
+{% block content %}
+<section class="max-w-3xl mx-auto px-4 py-10">
+    <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
+        <h1 class="text-2xl font-black text-slate-900 mb-2">Leave a review for this order</h1>
+        <p class="text-slate-500 mb-6">Help other farmers and suppliers verify that the party involved in this transaction is genuine and reliable.</p>
+
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 mb-6">
+            <div class="font-bold text-slate-900">Order #{{ order.id }}</div>
+            <div class="text-sm text-slate-600">{{ order.listing.title }} • {{ order.quantity }} {{ order.listing.unit }}</div>
+        </div>
+
+        <form method="post" class="space-y-5">
+            {% csrf_token %}
+            {% for field in form %}
+                <label class="block space-y-2">
+                    <span class="text-sm font-bold text-slate-700">{{ field.label }}</span>
+                    {{ field }}
+                    {% if field.help_text %}
+                        <span class="block text-xs text-slate-500">{{ field.help_text }}</span>
+                    {% endif %}
+                    {% if field.errors %}
+                        <span class="block text-xs text-rose-600">{{ field.errors|striptags }}</span>
+                    {% endif %}
+                </label>
+            {% endfor %}
+            <button class="px-6 py-3 rounded-2xl bg-brand-600 text-white font-bold">Submit review</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

@@ -5,6 +5,7 @@ from .models import (
     Conversation,
     CropListing,
     Order,
+    OrderReview,
     OrderStatusLog,
     Profile,
     YieldRecommendation,
@@ -40,6 +41,7 @@ class CropListingAdmin(admin.ModelAdmin):
         'unit',
         'harvest_date',
         'is_active',
+        'review_score_display',
         'created_at',
     )
     list_filter = ('crop_type', 'location', 'is_active', 'harvest_date')
@@ -48,6 +50,14 @@ class CropListingAdmin(admin.ModelAdmin):
     list_editable = ('is_active',)
     raw_id_fields = ('farmer',)
     ordering = ('-created_at',)
+
+    def review_score_display(self, obj):
+        reviews = OrderReview.objects.filter(order__listing=obj)
+        if not reviews.exists():
+            return 'No reviews'
+        average = round(sum(review.rating for review in reviews) / reviews.count(), 1)
+        return f'{average}★ ({reviews.count()})'
+    review_score_display.short_description = 'Farmer rating'
 
 
 @admin.register(Order)
@@ -74,6 +84,15 @@ class OrderAdmin(admin.ModelAdmin):
     )
     date_hierarchy = 'created_at'
     raw_id_fields = ('listing', 'supplier', 'farmer')
+    ordering = ('-created_at',)
+
+
+@admin.register(OrderReview)
+class OrderReviewAdmin(admin.ModelAdmin):
+    list_display = ('order', 'reviewer', 'reviewee', 'rating', 'comment', 'created_at')
+    list_filter = ('rating', 'created_at')
+    search_fields = ('order__listing__title', 'reviewer__username', 'reviewee__username', 'comment')
+    raw_id_fields = ('order', 'reviewer', 'reviewee')
     ordering = ('-created_at',)
 
 

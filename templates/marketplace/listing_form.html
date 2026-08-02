@@ -1,18 +1,42 @@
 {% extends 'marketplace/base.html' %}
-{% block title %}Create Listing | Micro-Yield AI{% endblock %}
+{% block title %}Create Listing | Krishi Connect{% endblock %}
 {% block content %}
 <section class="max-w-3xl mx-auto px-4 py-10">
     <div class="bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
         <h1 class="text-2xl font-black text-slate-900 mb-6">Create crop listing</h1>
+        {% if recommended_price or price_bounds %}
+            <div class="grid md:grid-cols-3 gap-4 mb-6">
+                <div class="rounded-2xl bg-brand-50 border border-brand-100 p-4">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Recommended LTP</div>
+                    <div class="text-xl font-black text-slate-900 mt-1">{% if recommended_price %}NRs. {{ recommended_price }}{% else %}Based on your input{% endif %}</div>
+                    <p class="text-xs text-slate-500 mt-2">Groq suggests a target price for this crop listing.</p>
+                </div>
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 md:col-span-2">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Suggested bid range</div>
+                    {% if price_bounds %}
+                        <div class="text-xl font-black text-slate-900 mt-1">NRs. {{ price_bounds.0 }} - {{ price_bounds.1 }}</div>
+                    {% else %}
+                        <div class="text-sm text-slate-300 mt-1">Click preview to generate a recommended range.</div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
         <form method="post" class="grid md:grid-cols-2 gap-5">
             {% csrf_token %}
             {% for field in form %}
                 <label class="block space-y-2 {% if field.name == 'description' or field.name == 'photo_url' %}md:col-span-2{% endif %}">
                     <span class="text-sm font-bold text-slate-700">{{ field.label }}</span>
                     {{ field }}
+                    {% if field.help_text %}
+                        <span class="block text-xs text-slate-500">{{ field.help_text }}</span>
+                    {% endif %}
                 </label>
             {% endfor %}
-            <button class="md:col-span-2 px-6 py-3 rounded-2xl bg-brand-600 text-white font-bold">Publish listing</button>
+            <div class="md:col-span-2 flex flex-col gap-3">
+                <button type="submit" name="recommend_price" class="px-6 py-3 rounded-2xl bg-slate-200 text-slate-900 font-bold">Preview recommended price</button>
+                <button type="submit" class="px-6 py-3 rounded-2xl bg-brand-600 text-white font-bold">Publish listing</button>
+            </div>
         </form>
     </div>
 </section>

@@ -1,0 +1,47 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Public Orders & Reviews | Krishi Connect{% endblock %}
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="mb-8">
+        <div class="text-xs uppercase tracking-[0.2em] text-slate-500 font-bold">Public marketplace view</div>
+        <h1 class="text-3xl font-black text-slate-900">Orders, tracking, and reviews</h1>
+        <p class="text-slate-600 mt-2">Anyone can browse active order progress and public farmer reviews without logging in.</p>
+    </div>
+
+    <div class="space-y-4">
+        {% for item in orders %}
+            {% with order=item.order %}
+            <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <div class="text-lg font-black text-slate-900">{{ order.listing.title }}</div>
+                        <div class="text-sm text-slate-600">Order #{{ order.id }} • {{ order.get_status_display }}</div>
+                        <div class="text-sm text-slate-500 mt-1">Farmer: {{ order.farmer.username }} • Supplier: {{ order.supplier.username }}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-black text-slate-900">NRs. {{ order.total_amount }}</div>
+                        <div class="text-sm text-slate-500">{{ order.quantity }} {{ order.listing.unit }}</div>
+                        {% if item.review_avg %}
+                            <div class="text-amber-600 font-semibold">★ {{ item.review_avg }} ({{ item.review_count }} reviews)</div>
+                        {% else %}
+                            <div class="text-slate-500">No reviews yet</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mt-4 text-sm text-slate-600"><span class="font-semibold">Tracking note:</span> {{ order.tracking_note|default:'No tracking note yet.' }}</div>
+                {% if item.reviews %}
+                    <div class="mt-4 rounded-2xl bg-slate-50 p-4 border border-slate-200">
+                        <div class="text-sm font-bold text-slate-900 mb-2">Recent reviews</div>
+                        {% for review in item.reviews %}
+                            <div class="text-sm text-slate-600 mb-2">★ {{ review.rating }} — {{ review.comment|default:'No comment provided.' }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+            {% endwith %}
+        {% empty %}
+            <div class="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-500">No public orders or reviews yet.</div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

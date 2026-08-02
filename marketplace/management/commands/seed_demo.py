@@ -7,7 +7,7 @@ from marketplace.models import CropListing, Order, OrderStatusLog, Profile
 
 
 class Command(BaseCommand):
-    help = 'Seed demo users, listings, and orders for the Micro-Yield AI marketplace.'
+    help = 'Seed demo users, listings, and orders for the Krishi Connect marketplace.'
 
     def handle(self, *args, **options):
         farmer, _ = User.objects.get_or_create(username='farmer_demo', defaults={'email': 'farmer@example.com'})

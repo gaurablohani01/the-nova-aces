@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 import ast
 import json
+from decimal import Decimal
 from json import JSONDecodeError
 import re
 from urllib.parse import urlencode
@@ -13,30 +14,30 @@ from .models import Order
 
 ORDER_STATUS_FLOW = {
     Order.Status.PENDING: {
-        'farmer': [Order.Status.CONFIRMED, Order.Status.DENIED],
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'farmer': [Order.Status.CONFIRMED, Order.Status.DENIED, Order.Status.CANCELLED],
+        'staff': [Order.Status.CANCELLED],
     },
     Order.Status.CONFIRMED: {
-        'supplier': [Order.Status.IN_TRANSIT, Order.Status.DELIVERED],
-        'farmer': [Order.Status.IN_TRANSIT, Order.Status.DELIVERED],
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'supplier': [Order.Status.IN_TRANSIT],
+        'staff': [Order.Status.CANCELLED],
     },
     Order.Status.IN_TRANSIT: {
         'supplier': [Order.Status.DELIVERED],
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'staff': [Order.Status.CANCELLED],
     },
     Order.Status.DELIVERED: {
-        'supplier': [Order.Status.COMPLETED],
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'staff': [Order.Status.COMPLETED],
+        'supplier': [],
+        'farmer': [],
     },
     Order.Status.DENIED: {
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'staff': [Order.Status.CANCELLED],
     },
     Order.Status.COMPLETED: {
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'staff': [],
     },
     Order.Status.CANCELLED: {
-        'staff': [choice[0] for choice in Order.Status.choices],
+        'staff': [],
     },
 }
 
@@ -125,6 +126,7 @@ class SoilInsight:
     fertilizer: dict
     recommendation: str
     recommended_crops: str
+    season: str
     source: str
 
 
@@ -219,6 +221,8 @@ def generate_yield_insight(crop_name: str, region: str, season: str) -> YieldIns
         market_assurance='Unavailable',
         source='Groq fallback',
     )
+
+
 
 
 def _generate_gemini_yield_insight(crop_name: str, region: str, season: str) -> YieldInsight | None:
@@ -359,11 +363,103 @@ def _has_valid_soil_data(soil: dict) -> bool:
 
 
 def get_allowed_order_statuses(order: Order, user) -> list[str]:
-    if user.is_staff:
-        return [choice[0] for choice in Order.Status.choices]
-
-    role = getattr(getattr(user, 'profile', None), 'role', None)
+    role = 'staff' if user.is_staff else getattr(getattr(user, 'profile', None), 'role', None)
     return ORDER_STATUS_FLOW.get(order.status, {}).get(role, [])
+
+
+def _normalize_price_value(value) -> Decimal | None:
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        try:
+            return value.quantize(Decimal('0.01'))
+        except Exception:
+            return None
+    if isinstance(value, (int, float)):
+        try:
+            return Decimal(str(value)).quantize(Decimal('0.01'))
+        except Exception:
+            return None
+
+    text = str(value).strip().replace(',', '')
+    if not text:
+        return None
+    cleaned = re.sub(r'[^0-9\.\-]', '', text)
+    if not cleaned or cleaned in {'-', '.', '-.'}:
+        return None
+    try:
+        return Decimal(cleaned).quantize(Decimal('0.01'))
+    except Exception:
+        return None
+
+
+def _fallback_ltp_price_bounds(current_price: Decimal) -> dict[str, Decimal]:
+    if current_price <= 0:
+        current_price = Decimal('1.00')
+    ltp = current_price.quantize(Decimal('0.01'))
+    min_bid = (current_price * Decimal('0.90')).quantize(Decimal('0.01'))
+    max_bid = (current_price * Decimal('1.10')).quantize(Decimal('0.01'))
+    if min_bid <= 0:
+        min_bid = Decimal('0.01')
+    if max_bid < min_bid:
+        max_bid = min_bid
+    return {'ltp': ltp, 'min_bid': min_bid, 'max_bid': max_bid}
+
+
+def recommend_crop_ltp_details(title: str, current_price: Decimal | str | float, crop_type: str | None = None) -> dict[str, Decimal] | None:
+    current_price_dec = _normalize_price_value(current_price)
+    if current_price_dec is None:
+        return None
+
+    normalized_title = (title or '').strip()
+    normalized_crop_type = (crop_type or '').strip()
+
+    prompt = (
+        'You are a Nepal wholesale agricultural market advisor. '
+        'Given the crop listing title and crop type, recommend the latest traded price (LTP) in Nepalese Rupees per unit '
+        'and a valid bid range around that LTP. Return only valid JSON with keys "ltp", "min_bid", and "max_bid". '
+        'Use numeric values only: no currency symbols, no units, and no extra commentary. '
+        f'Title: "{normalized_title}". Crop type: "{normalized_crop_type}". Current listing price: "{current_price_dec}". '
+        'Ensure min_bid <= ltp <= max_bid, and the range is within about ±20% of the current listing price.'
+    )
+    try:
+        raw = generate_chat_response(prompt)
+        parsed = None
+        try:
+            parsed = _extract_json_object(raw)
+        except Exception:
+            try:
+                parsed = json.loads(raw)
+            except Exception:
+                parsed = None
+
+        if isinstance(parsed, dict):
+            ltp = _normalize_price_value(parsed.get('ltp'))
+            min_bid = _normalize_price_value(parsed.get('min_bid'))
+            max_bid = _normalize_price_value(parsed.get('max_bid'))
+            if ltp is not None and min_bid is not None and max_bid is not None and min_bid <= ltp <= max_bid:
+                bounded_min = max(min_bid, (current_price_dec * Decimal('0.80')).quantize(Decimal('0.01')))
+                bounded_max = min(max_bid, (current_price_dec * Decimal('1.20')).quantize(Decimal('0.01')))
+                if bounded_max >= bounded_min:
+                    return {'ltp': ltp, 'min_bid': bounded_min, 'max_bid': bounded_max}
+    except Exception:
+        pass
+
+    return _fallback_ltp_price_bounds(current_price_dec)
+
+
+def recommend_crop_ltp_range(title: str, current_price: Decimal | str | float, crop_type: str | None = None) -> tuple[Decimal, Decimal] | None:
+    details = recommend_crop_ltp_details(title, current_price, crop_type)
+    if details is None:
+        return None
+    return details['min_bid'], details['max_bid']
+
+
+def _format_season_label(season: str | None) -> str:
+    label = (season or '').strip().lower()
+    if label in {'spring', 'summer', 'monsoon', 'autumn', 'winter'}:
+        return label.title()
+    return 'Seasonal'
 
 
 def generate_weather_alert(city: str) -> WeatherAlert:
@@ -435,7 +531,8 @@ def generate_weather_alert(city: str) -> WeatherAlert:
     return _fallback_weather_alert(query)
 
 
-def generate_soil_insight(latitude: float, longitude: float, district: str | None = None) -> SoilInsight:
+def generate_soil_insight(latitude: float, longitude: float, district: str | None = None, season: str | None = None) -> SoilInsight:
+    season_label = _format_season_label(season)
     # Load soil properties from the external NARC soil API, and use Groq only to generate a recommendation.
     api_base = getattr(settings, 'SOIL_API_BASE_URL', 'https://soil.narc.gov.np/soil/api/')
     params = urlencode({'lat': latitude, 'lon': longitude})
@@ -465,6 +562,7 @@ def generate_soil_insight(latitude: float, longitude: float, district: str | Non
         try:
             ai_prompt = (
                 'You are an expert agronomist for Nepal. Given the following soil analysis, return only a concise recommendation and a short list of recommended crops. '
+                f'Focus on crops that are best suited for the {season_label.lower()} season in Nepal. '
                 'Do not attempt to guess district or other soil values. '
                 'Respond with a JSON object containing keys "recommendation" and "recommended_crops". '
                 'Soil data: ' + json.dumps({
@@ -502,7 +600,8 @@ def generate_soil_insight(latitude: float, longitude: float, district: str | Non
             ai_source = None
 
         local_recommendation = _soil_recommendation(soil, fertilizer)
-        local_crops = _soil_recommended_crops(soil)
+        local_crops = _soil_recommended_crops(soil, season_label)
+        local_fertilizer_guidance = _build_fertilizer_guidance(soil, fertilizer, season=season_label)
 
         if not ai_recommendation:
             recommendation = local_recommendation
@@ -512,6 +611,33 @@ def generate_soil_insight(latitude: float, longitude: float, district: str | Non
             recommendation = ai_recommendation
             recommended_crops = recommended_crops or local_crops
             source = ai_source or 'Groq'
+
+        fertilizer_guidance = local_fertilizer_guidance
+        if ai_recommendation:
+            try:
+                guidance_prompt = (
+                    'You are an expert agronomist for Nepal. Using the soil values and the NARC-style fertilizer table, '
+                    'return only a short practical fertilizer guidance paragraph for farmers. '
+                    f'Focus on the {season_label.lower()} season and the following soil data: {json.dumps({
+                        'ph': soil.get('ph'),
+                        'organic_matter': soil.get('organic_matter'),
+                        'total_nitrogen': soil.get('total_nitrogen'),
+                        'potassium': soil.get('potassium'),
+                        'p2o5': soil.get('p2o5'),
+                        'boron': soil.get('boron'),
+                        'zinc': soil.get('zinc'),
+                        'sand': soil.get('sand'),
+                        'clay': soil.get('clay'),
+                        'slit': soil.get('slit'),
+                        'fertilizer': fertilizer,
+                    })} '
+                    'Keep it concise, practical, and suitable for farmers.'
+                )
+                guidance_raw = generate_chat_response(guidance_prompt, model='llama-3.3-13b')
+                if guidance_raw and guidance_raw.strip():
+                    fertilizer_guidance = guidance_raw.strip()
+            except Exception:
+                fertilizer_guidance = local_fertilizer_guidance
 
         return SoilInsight(
             latitude=str(coord.get('lat', latitude)),
@@ -531,9 +657,13 @@ def generate_soil_insight(latitude: float, longitude: float, district: str | Non
             province=str(soil.get('province', '--')).strip(),
             district=str(soil.get('district', '--')).strip(),
             palika=str(soil.get('palika', '--')).strip(),
-            fertilizer=fertilizer,
+            fertilizer={
+                **fertilizer,
+                'guidance': fertilizer_guidance,
+            },
             recommendation=recommendation,
             recommended_crops=recommended_crops,
+            season=season_label,
             source=source,
         )
     except (OSError, KeyError, TypeError, ValueError, JSONDecodeError, IndexError):
@@ -619,6 +749,35 @@ def _dict_to_crop_step(title: str, section: dict) -> CropStep:
     )
 
 
+def _build_fertilizer_guidance(soil: dict, fertilizer: dict, season: str | None = None) -> str:
+    season_label = _format_season_label(season)
+    if isinstance(fertilizer, dict) and fertilizer:
+        crop_names = list(fertilizer.keys())[:3]
+        crops_text = ', '.join(str(name).title() for name in crop_names)
+        summary = (
+            f'For {season_label.lower()} season, use the following NARC-informed fertilizer plan for {crops_text}: '
+            'apply basal nutrients according to the soil test, maintain organic matter, and follow local recommendations for split applications.'
+        )
+    else:
+        summary = (
+            f'For {season_label.lower()} season, prioritize organic matter, balanced NPK use, and micronutrient correction based on the soil test.'
+        )
+
+    ph_text = str(soil.get('ph', '')).strip()
+    ph_value = None
+    try:
+        ph_value = float(ph_text)
+    except (TypeError, ValueError):
+        pass
+
+    if ph_value is not None and ph_value < 6.0:
+        summary += ' Since the soil is acidic, use lime cautiously and avoid excess ammonium-heavy fertilizer.'
+    elif ph_value is not None and ph_value > 7.5:
+        summary += ' Since the soil is alkaline, pay close attention to zinc and boron management.'
+
+    return summary
+
+
 def _soil_recommendation(soil: dict, fertilizer: dict) -> str:
     ph_text = str(soil.get('ph', '')).strip()
     ph_value = None
@@ -641,7 +800,8 @@ def _soil_recommendation(soil: dict, fertilizer: dict) -> str:
     return base
 
 
-def _fallback_soil_insight(latitude: float, longitude: float) -> SoilInsight:
+def _fallback_soil_insight(latitude: float, longitude: float, season: str | None = None) -> SoilInsight:
+    season_label = _format_season_label(season)
     return SoilInsight(
         latitude=f'{latitude:.4f}',
         longitude=f'{longitude:.4f}',
@@ -663,15 +823,17 @@ def _fallback_soil_insight(latitude: float, longitude: float) -> SoilInsight:
         fertilizer={},
         recommendation='The soil API is unavailable right now. Try again with a different coordinate or check the API service.',
         recommended_crops='No crop recommendation available.',
+        season=season_label,
         source='local fallback',
     )
 
 
-def _ai_fallback_soil_insight(latitude: float, longitude: float, district: str | None = None) -> SoilInsight:
+def _ai_fallback_soil_insight(latitude: float, longitude: float, district: str | None = None, season: str | None = None) -> SoilInsight:
+    season_label = _format_season_label(season)
     location = 'district ' + district.replace('_', ' ').title() if district else f'latitude {latitude}, longitude {longitude}'
     ai_prompt = (
         'You are an expert agronomist for Nepal. Soil data is unavailable for the following location: ' + location + '. '
-        'Based on local agroecology, suggest a concise, practical recommendation and a short list of recommended crops for smallholder farmers. '
+        f'Based on local agroecology, suggest a concise, practical recommendation and a short list of recommended crops for smallholder farmers for the {season_label.lower()} season. '
         'Do not invent exact pH or nutrient numbers. Respond with a JSON object containing keys "recommendation" and "recommended_crops".'
     )
     recommendation = 'The soil API is unavailable and no AI recommendation could be generated. Try again later.'
@@ -719,11 +881,13 @@ def _ai_fallback_soil_insight(latitude: float, longitude: float, district: str |
         fertilizer={},
         recommendation=recommendation,
         recommended_crops=recommended_crops,
+        season=season_label,
         source=source,
     )
 
 
-def _soil_recommended_crops(soil: dict) -> str:
+def _soil_recommended_crops(soil: dict, season: str | None = None) -> str:
+    season_label = _format_season_label(season)
     ph_text = str(soil.get('ph', '')).strip()
     ph_value = None
     try:
@@ -733,11 +897,11 @@ def _soil_recommended_crops(soil: dict) -> str:
 
     if ph_value is not None:
         if ph_value < 6.0:
-            return 'Acidic soils generally favor rice, potatoes, maize, beans, and leafy vegetables when organic matter is improved.'
+            return f'For {season_label.lower()} season, acidic soils generally favor rice, potatoes, maize, beans, and leafy vegetables when organic matter is improved.'
         if ph_value > 7.5:
-            return 'Alkaline-tolerant crops like barley, sesame, lentils, and mustard are better suited; use zinc/boron nutrition as needed.'
+            return f'For {season_label.lower()} season, alkaline-tolerant crops like barley, sesame, lentils, and mustard are better suited; use zinc/boron nutrition as needed.'
 
-    return 'Consider locally adapted cereals, pulses, and vegetables; use balanced fertilizer and organic matter to broaden crop options.'
+    return f'For {season_label.lower()} season, consider locally adapted cereals, pulses, and vegetables; use balanced fertilizer and organic matter to broaden crop options.'
 
 
 def _clean_assistant_response(content: str) -> str:
@@ -796,8 +960,27 @@ def _clean_assistant_response(content: str) -> str:
     return cleaned.strip() if cleaned else str(content).strip()
 
 
+def _is_greeting(message: str) -> bool:
+    text = (message or '').strip().lower()
+    if not text:
+        return False
+    greeting_starts = (
+        'hi',
+        'hello',
+        'hey',
+        'namaste',
+        'greetings',
+        'good morning',
+        'good afternoon',
+        'good evening',
+    )
+    return text.startswith(greeting_starts)
+
+
 def generate_chat_response(message: str, image_data: str | None = None, model: str = 'llama-3.3-70b-versatile', allow_fallback: bool = True) -> str:
     """Generate a chat response using Groq. Supports text-only or image+text vision prompts."""
+    if _is_greeting(message):
+        return 'I am Krishi AI. How can I help you?'
     try:
         from .groq_client import GroqClient
     except Exception:

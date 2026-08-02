@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Micro-Yield AI{% endblock %}</title>
+    <title>{% block title %}Krishi Connect{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -45,17 +45,26 @@
                             <i data-lucide="sprout" class="w-6 h-6 text-slate-950"></i>
                         </div>
                         <div>
-                            <div class="text-lg font-extrabold tracking-tight text-white">Micro-Yield <span class="text-brand-400">AI</span></div>
+                            <div class="text-lg font-extrabold tracking-tight text-white">Krishi <span class="text-brand-400">Connect</span></div>
                             <div class="text-xs text-slate-400">Marketplace • Assurance • Tracking</div>
                         </div>
                     </a>
                     <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-300">
                         <a href="{% url 'home' %}" class="hover:text-white transition">Home</a>
-                        <a href="{% url 'ai_assistant' %}" class="hover:text-white transition">AI Yield Engine</a>
-                        <a href="{% url 'soil_insight' %}" class="hover:text-white transition">Soil Test</a>
-                        <a href="{% url 'crop_guidance' %}" class="hover:text-white transition">BMP & Disease</a>
+                        <details class="group relative">
+                            <summary class="flex items-center gap-1 cursor-pointer hover:text-white transition list-none">
+                                Krishi Tools
+                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </summary>
+                            <div class="absolute right-0 z-20 mt-2 w-52 rounded-3xl bg-slate-950/95 border border-white/10 shadow-xl p-2 opacity-0 invisible group-open:opacity-100 group-open:visible transition duration-200">
+                                <a href="{% url 'soil_insight' %}" class="block rounded-2xl px-3 py-2 text-slate-200 hover:bg-slate-900 hover:text-white">Soil Test</a>
+                                <a href="{% url 'crop_guidance' %}" class="block rounded-2xl px-3 py-2 text-slate-200 hover:bg-slate-900 hover:text-white">BMP & Disease</a>
+                                <a href="{% url 'ai_assistant' %}" class="block rounded-2xl px-3 py-2 text-slate-200 hover:bg-slate-900 hover:text-white">Krishi AI</a>
+                            </div>
+                        </details>
                         <a href="{% url 'dashboard' %}" class="hover:text-white transition">Dashboard</a>
                         <a href="{% url 'orders_listings' %}" class="hover:text-white transition">Orders & Listings</a>
+                        <a href="{% url 'public_orders_reviews' %}" class="hover:text-white transition">Public Reviews</a>
                     </nav>
                     <div class="flex items-center gap-3">
                         {% if user.is_authenticated %}
